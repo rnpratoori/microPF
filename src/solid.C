@@ -96,13 +96,13 @@ template <int dim> void Solid<dim>::system_setup() {
 
   DynamicSparsityPattern dsp(locally_relevant_dofs);
   DoFTools::make_sparsity_pattern(dof_handler, dsp, constraints, false);
+
   Utilities::MPI::all_gather(mpi_communicator,
                              dof_handler.locally_owned_dofs());
 
   SparsityTools::distribute_sparsity_pattern(
       dsp, dof_handler.locally_owned_dofs(), mpi_communicator,
       locally_relevant_dofs);
-  // Utilities::MPI::all_gather(mpi_communicator, locally_owned_dofs);
 
   tangent_matrix.reinit(locally_owned_dofs, locally_owned_dofs, dsp,
                         mpi_communicator);
@@ -536,18 +536,19 @@ template <int dim> void Solid<dim>::setup_qph() {
            ExcInternalError());
   }
 
-  for (typename Triangulation<dim>::active_cell_iterator cell =
-           triangulation.begin_active();
-       cell != triangulation.end(); ++cell)
+  typename DoFHandler<dim>::active_cell_iterator cell =
+                                                     dof_handler.begin_active(),
+                                                 endc = dof_handler.end();
+  for (; cell != endc; ++cell)
     if (cell->is_locally_owned()) {
       PointHistory<dim> *lqph =
           reinterpret_cast<PointHistory<dim> *>(cell->user_pointer());
-
       Assert(lqph >= &quadrature_point_history.front(), ExcInternalError());
       Assert(lqph <= &quadrature_point_history.back(), ExcInternalError());
 
-      for (unsigned int q_point = 0; q_point < n_q_points; ++q_point)
+      for (unsigned int q_point = 0; q_point < n_q_points; ++q_point) {
         lqph[q_point].setup_lqp(parameters);
+      }
     }
 }
 
@@ -599,6 +600,7 @@ template <int dim> void Solid<dim>::update_qph_incremental() {
             parameters.lattice_param[3]);
       }
     }
+  timer.leave_subsection();
 }
 
 // output_results
@@ -1371,8 +1373,6 @@ template <int dim> void Solid<dim>::run() {
       solution_c1 = tmp_solution_c1;
       solution_c2 = tmp_solution_c2;
       solution_c3 = tmp_solution_c3;
-
-      update_qph_incremental();
 
       // Initial solve to establish equilibrium
       solve_nonlinear_timestep();

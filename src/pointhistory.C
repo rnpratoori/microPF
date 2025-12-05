@@ -6,8 +6,13 @@ void PointHistory<dim>::setup_lqp(const Parameters::AllParameters &parameters) {
   // parameters.Materials instead.
   material = new Material_Constitutive<dim>(parameters);
 
+  const double a_alpha = parameters.lattice_param[0];
+  const double c_alpha = parameters.lattice_param[1];
+  const double a_omega = parameters.lattice_param[2];
+  const double c_omega = parameters.lattice_param[3];
+
   update_values(Tensor<2, dim>(), double(), double(), double(), double(),
-                double(), Point<dim>(), double(), double(), double(), double());
+                double(), Point<dim>(), a_alpha, c_alpha, a_omega, c_omega);
 }
 
 template <int dim>
